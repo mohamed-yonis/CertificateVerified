@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎓 Certificate Verification & Management System</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- PDF: capture + draw centered on A4 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <h1>🎓 Certificate Verification & Management System</h1>
+      <div class="nav-tabs">
+        <button type="button" class="tab-btn active" data-tab="verify">Verify Certificate</button>
+        <button type="button" class="tab-btn" data-tab="admin">Admin</button>
+      </div>
+      <div class="dashboard-counter" id="certCounter">
+        <span class="counter-label">Total Certificates</span>
+        <span class="counter-value" id="totalCertificates">—</span>
+      </div>
+    </header>
+
+    <!-- Verification Tab -->
+    <main id="verify-tab" class="tab-content active">
+      <section class="verification-section">
+        <h2>🔎 Verify Certificate</h2>
+        <div class="verify-form">
+          <div class="input-group">
+            <label for="serialInput">Enter Certificate Serial Number</label>
+            <div class="input-with-copy">
+              <input type="text" id="serialInput" placeholder="e.g. CERT-2024-001234" autocomplete="off">
+              <button type="button" class="btn btn-copy" id="copySerialBtn" title="Copy serial number">📋 Copy</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="verifyBtn">Verify Certificate</button>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div class="loading-spinner" id="loadingSpinner" aria-hidden="true">
+          <div class="spinner"></div>
+          <p>Verifying...</p>
+        </div>
+
+        <!-- Error Message (Invalid Serial) -->
+        <div class="alert alert-error" id="errorAlert" role="alert" aria-hidden="true">
+          <span class="alert-icon">❌</span>
+          <p>Ma ahan mid jira serial number kaan</p>
+        </div>
+
+        <!-- Certificate Preview Card (shown when valid) -->
+        <div class="certificate-wrapper" id="certificateWrapper" aria-hidden="true">
+          <div class="certificate-card" id="certificateCard">
+            <div class="watermark">Official Document</div>
+            <div class="certificate-inner">
+              <div class="cert-header">
+                <img src="logo.jpg" alt="Salaam University" class="cert-logo" id="certLogo" onerror="this.style.display='none'; var f=document.getElementById('certLogoFallback'); var h=document.getElementById('certUniName'); if(f)f.style.display='block'; if(h)h.style.display='none';">
+                <div class="cert-logo-fallback" id="certLogoFallback" style="display:none;">Salaam University</div>
+                <h2 class="cert-university-name" id="certUniName">Salaam University</h2>
+                <div class="cert-divider"></div>
+              </div>
+              <h3 class="cert-title">OFFICIAL CERTIFICATE</h3>
+              <p class="cert-intro">This is to certify that</p>
+              <p class="cert-name" id="certFullName">—</p>
+              <p class="cert-subline">has successfully completed the requirements and is hereby awarded this certificate.</p>
+              <div class="cert-details">
+                <div class="cert-details-grid">
+                  <div class="cert-detail-row"><span class="cert-label">Graduation Year</span><span id="certGradYear">—</span></div>
+                  <div class="cert-detail-row"><span class="cert-label">Faculty</span><span id="certFaculty">—</span></div>
+                  <div class="cert-detail-row"><span class="cert-label">Department</span><span id="certDepartment">—</span></div>
+                  <div class="cert-detail-row"><span class="cert-label">GPA</span><span id="certGpa">—</span></div>
+                  <div class="cert-detail-row"><span class="cert-label">Average</span><span id="certAverage">—</span></div>
+                </div>
+                <div class="cert-meta">
+                  <p><span class="cert-label">Serial Number:</span> <span id="certSerial" class="serial-display">—</span></p>
+                  <p><span class="cert-label">Issue Date:</span> <span id="certIssueDate">—</span></p>
+                </div>
+              </div>
+              <div class="verified-badge" id="verifiedBadge">
+                <span class="badge-icon">✓</span>
+                <span>Verified</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-download" id="downloadCertBtn">👉 Download Certificate (PDF)</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Admin Tab -->
+    <main id="admin-tab" class="tab-content">
+      <!-- Admin Login Gate -->
+      <div class="admin-login" id="adminLogin">
+        <h2>🔐 Admin Login</h2>
+        <div class="login-form">
+          <input type="password" id="adminPassword" placeholder="Enter admin password" autocomplete="off">
+          <p class="login-error" id="loginError" aria-live="polite"></p>
+          <button type="button" class="btn btn-primary" id="adminLoginBtn">Login</button>
+          <p class="login-hint">Default password: admin123</p>
+        </div>
+      </div>
+
+      <!-- Admin Panel (after login) -->
+      <div class="admin-panel" id="adminPanel" aria-hidden="true">
+        <button type="button" class="btn btn-logout" id="adminLogoutBtn">Logout</button>
+        <h2>📝 Add Certificate</h2>
+        <form class="cert-form" id="certForm">
+          <div class="form-row">
+            <div class="input-group">
+              <label for="fullName">Full Name *</label>
+              <input type="text" id="fullName" required placeholder="Student full name">
+            </div>
+            <div class="input-group">
+              <label for="serialNumber">Serial Number * (unique)</label>
+              <input type="text" id="serialNumber" required placeholder="e.g. CERT-2024-001234">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label for="graduationYear">Graduation Year *</label>
+              <input type="text" id="graduationYear" required placeholder="e.g. 2024">
+            </div>
+            <div class="input-group">
+              <label for="faculty">Faculty *</label>
+              <input type="text" id="faculty" required placeholder="e.g. Engineering">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label for="department">Department *</label>
+              <input type="text" id="department" required placeholder="e.g. Computer Science">
+            </div>
+            <div class="input-group">
+              <label for="gpa">GPA *</label>
+              <input type="number" id="gpa" step="0.01" min="0" max="4" required placeholder="e.g. 3.75">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label for="average">Average *</label>
+              <input type="number" id="average" step="0.01" min="0" max="100" required placeholder="e.g. 85.5">
+            </div>
+            <div class="input-group">
+              <label for="issueDate">Issue Date</label>
+              <input type="date" id="issueDate">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Submit Certificate</button>
+          </div>
+        </form>
+        <div class="alert alert-success" id="adminSuccessAlert" role="alert" aria-hidden="true">Certificate saved successfully.</div>
+        <div class="alert alert-error" id="adminErrorAlert" role="alert" aria-hidden="true"></div>
+
+        <!-- Certificate List & Search -->
+        <section class="cert-list-section">
+          <h3>📋 Certificate List</h3>
+          <div class="search-box">
+            <input type="text" id="searchCertificates" placeholder="Search by name or serial...">
+          </div>
+          <div class="cert-list" id="certList"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
